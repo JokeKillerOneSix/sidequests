@@ -112,6 +112,16 @@ hr{border:0;border-top:1px solid var(--line);margin:28px 0}
 @keyframes fi{from{opacity:0;transform:scale(1.15)}}
 .flt{position:fixed;font-size:26px;color:var(--hot);pointer-events:none;animation:up 1.6s ease-out forwards;z-index:2600}
 @keyframes up{to{transform:translateY(-60vh) scale(1.6);opacity:0}}
+#nav{position:absolute;z-index:600;left:10px;right:10px;bottom:10px;background:var(--card2);border-top:3px solid #c86bff;border-radius:6px;padding:10px 12px;display:none;box-shadow:0 6px 18px #0006}
+#nav.on{display:block}
+#nav .nt{font-family:Anton,Impact,sans-serif;text-transform:uppercase;font-size:22px;line-height:1.1}
+#nav .ns{color:var(--mute);font-size:14px;display:flex;gap:12px;flex-wrap:wrap;margin-top:2px}
+#nav .ns b{color:#fff}
+#nav .nr{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#nav .nm{min-height:36px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600}
+#nav .nm[aria-pressed=true]{background:#c86bff;border-color:#c86bff;color:#1f2144}
+body.navon #locate{bottom:160px}
+body.navon #mapbox{height:max(380px,62vh)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head><body>
@@ -126,6 +136,7 @@ hr{border:0;border-top:1px solid var(--line);margin:28px 0}
   </div>
   <button class="rnd" id="locate" aria-label="Meinen Standort zeigen"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
   <div id="pick"><span>Tippe auf die Karte, wo die Quest ist</span><button class="btn" id="pickX">Abbrechen</button></div>
+  <div id="nav"><div class="nt" id="navT">Route wird berechnet …</div><div class="ns"><b id="navD"></b><b id="navE"></b><span id="navTo"></span></div><div class="nr"><button class="nm" data-nm="car" aria-pressed="true">Auto</button><button class="nm" data-nm="bike" aria-pressed="false">Rad</button><button class="nm" data-nm="foot" aria-pressed="false">Zu Fuß</button><button class="nm" id="navV" aria-pressed="false">Ton aus</button><button class="nm" id="navX" style="margin-left:auto">Beenden</button></div></div>
 </header>
 
 <nav class="bar wrap">
@@ -282,7 +293,7 @@ function startGps(center){
   navigator.geolocation.watchPosition(p=>{const f=!pos;pos={lat:p.coords.latitude,lng:p.coords.longitude};
     if(map){if(!myMk){const el=document.createElement('div');el.className='me';el.innerHTML='<i></i>';el.style.zIndex=5;myMk=new ML.Marker({element:el}).setLngLat(LL(pos)).addTo(map)}else myMk.setLngLat(LL(pos));
       if((f&&!fitted)||center){map.jumpTo({center:LL(pos),zoom:15.5});center=false;fitted=true}}
-    updDist()},e=>{if(e.code===1)toast('Standort nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.')},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
+    updDist();navTick()},e=>{if(e.code===1)toast('Standort nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.')},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
 }
 $('#locate').onclick=()=>{if(pos&&map)map.flyTo({center:LL(pos),zoom:16});else startGps(true)};
 
@@ -335,7 +346,7 @@ function render(){
       ${q.lat!=null?`<div class="loc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>${esc(q.loc||'Ort auf der Karte')}</span><span class="d" data-dist="${id}">${dist(q)}</span></div>`:''}
       ${q.done?`<p class="msg" style="margin-top:8px;font-size:14px">Erledigt von ${esc(nm(q.doneBy))}${q.doneAt?' am '+new Date(q.doneAt).toLocaleDateString('de-DE',{day:'numeric',month:'short'}):''}</p>`:''}
       <div class="act">${q.done?`<button class="btn" data-undo="${id}">Zurück zu Aktiv</button>`:`<button class="btn go" data-done="${id}">Quest erledigt</button>`}
-      ${!q.done&&q.lat!=null?`<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${+q.lat},${+q.lng}" target="_blank" rel="noopener">Route</a>`:''}
+      ${!q.done&&q.lat!=null?`<button class="btn" data-nav="${id}">Navi</button><a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${+q.lat},${+q.lng}" target="_blank" rel="noopener">Google Maps</a>`:''}
       <button class="btn" data-del="${id}">Löschen</button></div>
     </div></article>`}).join(''):`<div class="empty"><span class="disp">${tab==='a'?'Keine offenen Quests':'Noch nichts erledigt'}</span>${tab==='a'?'Tipp auf „+ Quest“ und schick die erste los.':'Erledigte Quests landen hier.'}</div>`;
 }
@@ -355,9 +366,65 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(d.hv){fH=+d.hv;pick()}
   if(d.me){me=d.me;LS.set('sq-me',me);keepHash();$('#sWho').classList.remove('on');whoBtns();render()}
   if(d.sme)document.querySelectorAll('[data-sme]').forEach(b=>b.setAttribute('aria-pressed',b===t));
+  if(d.nav){const q=st.quests.find(x=>x.id===d.nav);if(q)startNav(q)}
+  if(d.nm){navMode=d.nm;LS.set('sq-navmode',navMode);navBtns();if(nav){nav.coords=null;calcRoute()}}
 });
 $('#tA').onclick=()=>{tab='a';render()};$('#tD').onclick=()=>{tab='d';render()};
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&s.id!=='sWho')s.classList.remove('on')}));
+
+// GTA-Navi
+let nav=null,navMode=LS.get('sq-navmode','car'),navVoice=LS.get('sq-voice',false),wake=null;
+const PROF={car:'routed-car',bike:'routed-bike',foot:'routed-foot'};
+const hav=(a,b)=>{const R=6371e3,r=x=>x*Math.PI/180,s=Math.sin(r(b[1]-a[1])/2)**2+Math.cos(r(a[1]))*Math.cos(r(b[1]))*Math.sin(r(b[0]-a[0])/2)**2;return 2*R*Math.asin(Math.sqrt(s))};
+const fmtD=d=>d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(d<10000?1:0).replace('.',',')+' km';
+const fmtT=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' Min':Math.floor(m/60)+' Std '+(m%60)+' Min'};
+const MOD={left:'links',right:'rechts','slight left':'leicht links','slight right':'leicht rechts','sharp left':'scharf links','sharp right':'scharf rechts',straight:'geradeaus',uturn:'wenden'};
+function stepTxt(s){const m=s.maneuver,dir=MOD[m.modifier]||'',n=s.name?` auf ${s.name}`:'';
+  if(m.type==='arrive')return 'Ziel erreichen';
+  if(m.type==='depart')return 'Los geht’s'+n;
+  if(m.type==='roundabout'||m.type==='rotary')return m.exit?`Im Kreisverkehr ${m.exit}. Ausfahrt`:'In den Kreisverkehr';
+  if(!dir)return 'Weiter'+n;
+  if(dir==='geradeaus')return 'Geradeaus'+n;
+  if(dir==='wenden')return 'Bitte wenden';
+  return dir[0].toUpperCase()+dir.slice(1)+' abbiegen'+n}
+function say(t){if(!navVoice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';speechSynthesis.speak(u)}catch(e){}}
+function navBtns(){document.querySelectorAll('[data-nm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.nm===navMode));$('#navV').textContent=navVoice?'Ton an':'Ton aus';$('#navV').setAttribute('aria-pressed',navVoice)}
+function setRoute(data){if(!map)return;const src=map.getSource('route');
+  if(src)src.setData(data);else{map.addSource('route',{type:'geojson',data});
+    map.addLayer({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#c86bff','line-width':18,'line-opacity':.35,'line-blur':5}});
+    map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#d98cff','line-width':6}})}}
+function clearRoute(){if(map&&map.getSource('route'))setRoute({type:'FeatureCollection',features:[]})}
+async function calcRoute(){if(!nav||!pos)return;nav.busy=true;nav.at=Date.now();$('#navT').textContent='Route wird berechnet …';
+  try{const u=`https://routing.openstreetmap.de/${PROF[navMode]}/route/v1/driving/${pos.lng},${pos.lat};${nav.q.lng},${nav.q.lat}?overview=full&geometries=geojson&steps=true`;
+    const j=await (await fetch(u)).json();if(!nav)return;if(!j.routes||!j.routes.length)throw 0;
+    const r=j.routes[0];Object.assign(nav,{coords:r.geometry.coordinates,steps:r.legs[0].steps,si:1,lastSi:null,dur:r.duration,dist:r.distance});
+    setRoute({type:'Feature',geometry:r.geometry,properties:{}});
+    if(map&&!nav.fitted){nav.fitted=true;const b=new ML.LngLatBounds();nav.coords.forEach(c=>b.extend(c));map.fitBounds(b,{padding:{top:60,bottom:170,left:40,right:40},maxZoom:17,duration:700});nav.follow=false;clearTimeout(nav.ft);nav.ft=setTimeout(()=>{if(nav)nav.follow=true},3000)}
+    navTick(true);
+  }catch(e){if(nav)$('#navT').textContent='Keine Route gefunden'}
+  if(nav)nav.busy=false}
+async function startNav(q){if(!map){toast('Karte nicht geladen');return}if(nav)stopNav();nav={q,si:1,follow:false};
+  document.body.classList.add('navon');$('#nav').classList.add('on');$('#navTo').textContent='→ '+(q.loc||q.t);$('#navD').textContent='';$('#navE').textContent='';navBtns();
+  window.scrollTo({top:0,behavior:'smooth'});setTimeout(()=>map.resize(),50);
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+  if(pos)calcRoute();else{$('#navT').textContent='Suche Standort …';startGps(false)}}
+function stopNav(){nav=null;document.body.classList.remove('navon');$('#nav').classList.remove('on');clearRoute();setTimeout(()=>map&&map.resize(),50);try{wake&&wake.release()}catch(e){}wake=null;try{speechSynthesis.cancel()}catch(e){}}
+function navTick(force){if(!nav||!pos)return;if(!nav.coords){if(!nav.busy)calcRoute();return}
+  const p=[pos.lng,pos.lat],C=nav.coords;let bi=0,bd=1e12;for(let i=0;i<C.length;i++){const d=hav(p,C[i]);if(d<bd){bd=d;bi=i}}
+  let rem=bd;for(let i=bi;i<C.length-1;i++)rem+=hav(C[i],C[i+1]);
+  if(hav(p,[nav.q.lng,nav.q.lat])<35){say('Ziel erreicht');toast(`Ziel erreicht: ${nav.q.t}`);try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}const id=nav.q.id;stopNav();goCard(id);return}
+  if(bd>70&&!nav.busy&&Date.now()-nav.at>12000){calcRoute();return}
+  const S=nav.steps;while(nav.si<S.length-1&&hav(p,S[nav.si].maneuver.location)<20)nav.si++;
+  const s=S[nav.si]||S[S.length-1],ds=hav(p,s.maneuver.location),txt=stepTxt(s),arr=s.maneuver.type==='arrive';
+  const line=(arr?'':`In ${fmtD(ds)}: `)+txt;
+  if(nav.lastSi!==nav.si){nav.lastSi=nav.si;nav.near=false;say(line)}
+  else if(!nav.near&&!arr&&ds<120){nav.near=true;say(txt)}
+  $('#navT').textContent=line;$('#navD').textContent=fmtD(rem);$('#navE').textContent=fmtT(nav.dur*(rem/Math.max(nav.dist,1)));
+  if(nav.follow&&map&&!force)map.easeTo({center:p,zoom:Math.max(map.getZoom(),16),duration:800});
+}
+$('#navX').onclick=stopNav;
+$('#navV').onclick=()=>{navVoice=!navVoice;LS.set('sq-voice',navVoice);navBtns();if(navVoice)say('Sprachansagen an')};
+if(map)map.on('dragstart',()=>{if(nav){nav.follow=false;clearTimeout(nav.ft);nav.ft=setTimeout(()=>{if(nav)nav.follow=true},8000)}});
 
 // Neue Quest
 function pick(){$('#fI').innerHTML=Object.keys(IC).map(k=>`<button type="button" class="ico" data-ic="${k}" aria-pressed="${k===fIc}" aria-label="${k}">${svgI(k)}</button>`).join('');
