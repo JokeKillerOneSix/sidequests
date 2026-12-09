@@ -248,7 +248,7 @@ const inviteLink=()=>location.origin+location.pathname+'#join='+b64e({c:conn.c,k
 // Karte
 if(window.L){
   map=L.map('map',{zoomControl:false}).setView([51.16,10.45],6);
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'}).addTo(map);
   layer=L.layerGroup().addTo(map);
   map.on('click',e=>{if(picking)setDraftAt(e.latlng.lat,e.latlng.lng)});
 }else $('#map').innerHTML='<p style="padding:70px 20px;color:#1f2144;text-align:center">Karte konnte nicht laden. Internet prüfen.</p>';
