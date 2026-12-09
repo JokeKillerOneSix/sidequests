@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1c38">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Side Quests">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Side Quests</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1a1c38;--card:#282b52;--card2:#1f2144;--pink:#eda8ca;--hot:#ff5f9e;--ink:#f4f2fb;--mute:#bdbbdb;--line:#3d4072;--ok:#8cc589;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.disp{font-family:Anton,Impact,"Arial Narrow",sans-serif;text-transform:uppercase;font-weight:400;letter-spacing:.01em}
+button,a.btn{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--pink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto}
+/* Karte */
+#mapbox{position:relative;height:max(260px,46vh);background:#a9b3db}
+#map{position:absolute;inset:0;background:#a9b3db}
+.leaflet-tile-pane{filter:sepia(.3) hue-rotate(195deg) saturate(1.9) brightness(.93)}
+.leaflet-container{font:inherit}
+.leaflet-control-attribution{font-size:10px;background:#ffffffb0!important}
+.top{position:absolute;z-index:500;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+.top>*{pointer-events:auto}
+.logo{font-size:30px;line-height:1;color:#fff;text-shadow:0 2px 0 #1a1c38,0 0 14px #1a1c3880}
+.pill{display:flex;align-items:center;gap:6px;background:#1f2144e6;border-radius:999px;padding:6px 14px 6px 10px;font-weight:700}
+.rnd{width:44px;height:44px;border-radius:50%;border:0;background:#1f2144e6;display:grid;place-items:center;flex:none}
+.rnd svg{width:22px;height:22px}
+#locate{position:absolute;z-index:500;right:12px;bottom:28px}
+.qpin{background:none;border:0}
+.qpin svg{width:44px;height:52px;filter:drop-shadow(0 3px 2px #0005);animation:bob 2s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.me i{display:block;width:22px;height:22px;border-radius:50%;background:#3d8bff;border:3px solid #fff;box-shadow:0 0 0 0 #3d8bff88;animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 16px #3d8bff00}}
+#pick{position:absolute;z-index:600;left:12px;right:12px;bottom:12px;background:var(--card2);border-top:3px solid var(--pink);padding:10px 12px;border-radius:6px;display:none;align-items:center;justify-content:space-between;gap:10px}
+#pick.on{display:flex}
+/* Leiste + Liste */
+.bar{display:flex;gap:6px;padding:14px 16px 6px;position:sticky;top:0;background:var(--bg);z-index:5}
+.tab{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card2);border-radius:10px;font-weight:600;font-size:15px}
+.tab[aria-pressed=true]{background:var(--pink);color:#1f2144;border-color:var(--pink)}
+.add{flex:0 0 auto;padding:0 16px;background:var(--hot);border-color:var(--hot);color:#fff}
+.err{margin:8px 16px 0;padding:10px 12px;border-radius:8px;background:#5a2840;font-size:14px;display:none}
+.list{padding:8px 16px calc(40px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.q{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:6px;scroll-margin-top:80px}
+.ring{width:52px;height:52px;border-radius:50%;border:3px solid #fff;display:grid;place-items:center;background:#1f2144;position:relative}
+.ring svg{width:24px;height:24px}
+.ring i{position:absolute;top:-6px;right:-6px;width:20px;height:20px}
+.c{background:var(--card);border-top:3px solid var(--pink);border-radius:4px;padding:14px 16px;position:relative;box-shadow:0 6px 18px #0004}
+.q.flash .c{animation:fl 1s}
+@keyframes fl{30%{box-shadow:0 0 0 3px var(--pink)}}
+.new{position:absolute;top:0;right:0;background:var(--pink);color:#1f2144;font-size:13px;padding:1px 8px}
+.h{display:flex;gap:12px;align-items:center;padding-right:70px}
+.ini{flex:none;width:40px;height:40px;background:var(--pink);color:#1f2144;display:grid;place-items:center;font-size:22px}
+.tt{font-size:clamp(22px,6vw,28px);line-height:1.05;margin:0;overflow-wrap:anywhere}
+.ap{margin:8px 0 2px;font-weight:500}
+.ap b{color:var(--hot);font-size:14px;letter-spacing:-1px;margin-right:6px}
+.msg{margin:0;color:var(--mute);overflow-wrap:anywhere}
+.loc{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.loc .d{margin-left:auto;font-family:Anton,Impact,sans-serif;font-size:18px;color:#fff;white-space:nowrap}
+.act{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--ink)}
+.btn.go{background:var(--pink);color:#1f2144;border-color:var(--pink);flex:1}
+.q.done .c{opacity:.75;border-top-color:var(--ok)}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.empty .disp{font-size:26px;color:var(--ink);display:block}
+/* Sheets */
+.sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-end;justify-content:center;z-index:1000}
+.sheet.on{display:flex}
+.pane{background:var(--card2);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:20px 16px calc(24px + env(safe-area-inset-bottom));border-top:3px solid var(--pink)}
+.pane h2{margin:0 0 8px;font-size:28px}
+label,.lbl{display:block;font-size:14px;color:var(--mute);margin:14px 0 4px}
+input,textarea{width:100%;font:16px Inter,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:11px 12px}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;min-height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
+.icons{display:flex;gap:6px;flex-wrap:wrap}
+.ico{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.ico svg{width:22px;height:22px}
+.ico[aria-pressed=true],.hv[aria-pressed=true],.who[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#1f2144}
+.ico[aria-pressed=true] svg{stroke:#1f2144}
+.hv{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--hot);font-weight:700}
+.row{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.res{display:grid;gap:4px;margin-top:6px}
+.res button{text-align:left;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-size:14px}
+.chosen{margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--card);display:none;align-items:center;gap:8px;font-size:14px}
+.chosen.on{display:flex}
+.chosen span{flex:1}
+/* Setup */
+.full{position:fixed;inset:0;z-index:1500;background:var(--bg);overflow:auto;display:none;padding:calc(24px + env(safe-area-inset-top)) 18px 40px}
+.full.on{display:block}
+.full h1{font-size:clamp(34px,9vw,48px);line-height:1.05;margin:0 0 6px}
+.steps{padding-left:22px}
+.steps li{margin:10px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;margin:6px 0}
+.who{flex:1;min-height:52px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700}
+hr{border:0;border-top:1px solid var(--line);margin:28px 0}
+/* Toast + Sieg */
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,150%);background:var(--card);border-top:3px solid var(--pink);padding:12px 16px;border-radius:6px;z-index:3000;transition:transform .3s;max-width:90vw;box-shadow:0 8px 24px #0007}
+#toast.on{transform:translate(-50%,0)}
+.win{position:fixed;inset:0;display:none;place-items:center;z-index:2500;background:radial-gradient(circle,#1f2144dd,#0e0f22f2);text-align:center;padding:20px}
+.win.on{display:grid;animation:fi .25s}
+.win .big{font-size:clamp(40px,12vw,64px);line-height:1;color:#fff}
+.win .big span{color:var(--pink);display:block;font-size:.55em;margin-top:8px}
+.win p{font-size:20px;font-weight:600;color:var(--hot)}
+@keyframes fi{from{opacity:0;transform:scale(1.15)}}
+.flt{position:fixed;font-size:26px;color:var(--hot);pointer-events:none;animation:up 1.6s ease-out forwards;z-index:2600}
+@keyframes up{to{transform:translateY(-60vh) scale(1.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+
+<header id="mapbox">
+  <div id="map"></div>
+  <div class="top"><div class="logo disp">Side Quests</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <div class="pill" title="Gesammelte Herzen"><svg width="20" height="20" viewBox="0 0 24 24"><path fill="#ff5f9e" d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg><span id="hearts">0</span></div>
+      <button class="rnd" id="openSet" aria-label="Einstellungen"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+    </div>
+  </div>
+  <button class="rnd" id="locate" aria-label="Meinen Standort zeigen"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  <div id="pick"><span>Tippe auf die Karte, wo die Quest ist</span><button class="btn" id="pickX">Abbrechen</button></div>
+</header>
+
+<nav class="bar wrap">
+  <button class="tab" id="tA" aria-pressed="true">Aktiv <span id="cA"></span></button>
+  <button class="tab" id="tD" aria-pressed="false">Erledigt <span id="cD"></span></button>
+  <button class="tab add" id="openNew">+ Quest</button>
+</nav>
+<div class="err wrap" id="err"></div>
+<main class="list wrap" id="list"><div class="empty"><span class="disp">Lädt …</span></div></main>
+
+<!-- Neue Quest -->
+<div class="sheet" id="sNew"><form class="pane" id="fNew">
+  <h2 class="disp">Neue Quest</h2>
+  <span class="lbl">Schnellauswahl</span><div class="chips" id="tpl"></div>
+  <label for="fT">Quest</label><input id="fT" required maxlength="40" placeholder="z. B. Bring mir Kaffee">
+  <label for="fM">Nachricht</label><textarea id="fM" maxlength="160" placeholder="Iced Americano bitte. Bin so müde"></textarea>
+  <span class="lbl">Ort (optional)</span>
+  <div style="display:flex;gap:6px"><input id="fQ" placeholder="Adresse oder Laden suchen" enterkeyhint="search"><button type="button" class="btn" id="fSearch">Suchen</button></div>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn" id="fPick">Auf Karte wählen</button><button type="button" class="btn" id="fHere">Mein Standort</button></div>
+  <div class="res" id="fRes"></div>
+  <div class="chosen" id="fChosen"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#eda8ca" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span id="fLoc"></span><button type="button" class="btn" id="fLocX" aria-label="Ort entfernen">✕</button></div>
+  <span class="lbl">Symbol</span><div class="icons" id="fI"></div>
+  <span class="lbl">Belohnung</span><div class="icons" id="fH"></div>
+  <div class="row"><button type="button" class="btn" data-close>Abbrechen</button><button class="btn go">Quest senden</button></div>
+</form></div>
+
+<!-- Einstellungen -->
+<div class="sheet" id="sSet"><form class="pane" id="fSet">
+  <h2 class="disp">Einstellungen</h2>
+  <label for="gN">Name 1</label><input id="gN" maxlength="16">
+  <label for="pN">Name 2</label><input id="pN" maxlength="16">
+  <span class="lbl">Wer bist du auf diesem Handy?</span>
+  <div class="row" style="margin-top:4px"><button type="button" class="who" data-me="g" id="wG"></button><button type="button" class="who" data-me="p" id="wP"></button></div>
+  <span class="lbl">Einladungslink: auf dem anderen Handy öffnen</span>
+  <input id="inv" readonly>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn" id="invCopy">Link kopieren</button><button type="button" class="btn" id="invShare">Teilen …</button></div>
+  <div class="row"><button type="button" class="btn" id="logout">Verbindung trennen</button><button class="btn go">Speichern</button></div>
+</form></div>
+
+<!-- Wer bist du -->
+<div class="sheet" id="sWho"><div class="pane">
+  <h2 class="disp">Wer bist du?</h2>
+  <p style="color:var(--mute);margin:0">Damit die App weiß, von wem neue Quests kommen.</p>
+  <div class="row"><button class="who" data-me="g" id="wG2"></button><button class="who" data-me="p" id="wP2"></button></div>
+</div></div>
+
+<!-- Einrichtung -->
+<section class="full" id="setup"><div class="wrap">
+  <h1 class="disp">Side Quests einrichten</h1>
+  <p style="color:var(--mute)">Einmalig, etwa 10 Minuten. Danach bekommt das zweite Handy einfach einen Link.</p>
+
+  <p><b>Schon einen Einladungslink?</b> Füge ihn hier ein:</p>
+  <div style="display:flex;gap:6px"><input id="joinIn" placeholder="https://…#join=…"><button class="btn go" id="joinGo" style="flex:none">Verbinden</button></div>
+
+  <hr>
+  <p><b>Neu einrichten</b> (macht nur eine Person):</p>
+  <ol class="steps">
+    <li>Öffne <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a> und melde dich mit deinem Google-Konto an.</li>
+    <li>Tippe auf <b>Projekt erstellen</b>, gib als Namen <i>sidequests</i> ein. Google Analytics kannst du ausschalten.</li>
+    <li>Links im Menü: <b>Firestore Database</b> → <b>Datenbank erstellen</b>. Als Standort etwas in Europa wählen (z. B. <i>eur3</i> oder <i>europe-west3</i>), dann <b>Produktionsmodus</b>.</li>
+    <li>Oben auf den Tab <b>Regeln</b>. Alles löschen, diesen Text einfügen und <b>Veröffentlichen</b>:
+      <pre id="rules">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /paare/{code} {
+      allow read, write: if code.size() >= 20;
+    }
+  }
+}</pre><button class="btn" id="rulesCopy">Regeln kopieren</button></li>
+    <li>Zahnrad oben links → <b>Projekteinstellungen</b>. Ganz unten bei „Meine Apps“ auf das Symbol <b>&lt;/&gt;</b> (Web) tippen, Namen eingeben, <b>App registrieren</b>.</li>
+    <li>Den angezeigten Block <code>const firebaseConfig = { … };</code> kopieren und hier einfügen:</li>
+  </ol>
+  <textarea id="cfg" style="min-height:150px;font-size:13px" placeholder="const firebaseConfig = {&#10;  apiKey: &quot;…&quot;,&#10;  authDomain: &quot;…&quot;,&#10;  projectId: &quot;…&quot;,&#10;  …&#10;};"></textarea>
+  <label for="sG">Wer vergibt Quests?</label><input id="sG" value="Yasmin" maxlength="16">
+  <label for="sP">Wer erledigt sie?</label><input id="sP" value="Thore" maxlength="16">
+  <span class="lbl">Und wer bist du?</span>
+  <div class="row" style="margin-top:4px"><button class="who" data-sme="g" aria-pressed="true">Name 1</button><button class="who" data-sme="p" aria-pressed="false">Name 2</button></div>
+  <div class="row"><button class="btn go" id="setupGo">App starten</button></div>
+  <p class="err" id="setupErr" style="margin:12px 0 0"></p>
+</div></section>
+
+<div class="win" id="win"><div><div class="big disp">Mission erfüllt<span id="wT"></span></div><p id="wH"></p></div></div>
+<div id="toast" role="status"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+const FB='https://www.gstatic.com/firebasejs/10.12.2/';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const IC={coffee:'<path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 9h2a2 2 0 0 1 0 4h-2M8 3v2M11 3v2"/>',
+shirt:'<path d="M8 4 4 7l2 3 2-1v11h8V9l2 1 2-3-4-3a4 4 0 0 1-8 0z"/>',
+walk:'<circle cx="13" cy="4" r="2"/><path d="m11 21 2-6-2-3 1-4 3 3h3M10 8l-3 3v3M9 15l-2 6"/>',
+date:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+car:'<path d="M4 16v-4l2-5h12l2 5v4z"/><circle cx="7.5" cy="16.5" r="1.5"/><circle cx="16.5" cy="16.5" r="1.5"/>',
+food:'<path d="M7 3v18M5 3v5a2 2 0 0 0 4 0V3M16 21V3c-2 2-3 5-3 8h3"/>',
+flower:'<circle cx="12" cy="8" r="3"/><path d="M12 11v10M12 17c-3 0-4-3-4-3M12 19c3 0 4-3 4-3"/>',
+gift:'<rect x="4" y="10" width="16" height="10"/><path d="M3 10h18M12 10v10M12 10c-3-5-7-3-5-1 1 1 5 1 5 1s4 0 5-1c2-2-2-4-5 1"/>',
+star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'};
+const svgI=(k,c='#fff',s='')=>`<svg ${s} viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k]||IC.star}</svg>`;
+const TPL=[['Bring mir Kaffee','Iced Americano bitte. Bin so müde','coffee',1],['Hol meine Reinigung ab','Bitteeeee','shirt',2],['Hol mich ab','Sei pünktlich und hab meine Playlist bereit','car',2],['Plan ein Date','Such den Ort aus, reservier und verrat mir nichts','date',3],['Spaziergang zu zweit','Handys weg, ich wähle die Route','walk',1],['Lieblingssnack holen','Du weißt, welchen','food',1],['Blumen, einfach so','Keine Erklärung nötig','flower',2],['Überrasch mich','Irgendwas Kleines. Zeig mir, dass du zuhörst','gift',3]];
+
+let conn=LS.get('sq-conn',null),me=LS.get('sq-me',null),st=null,db=null,ref=null,F=null,tab='a',pos=null,map=null,layer=null,myMk=null,fitted=false,picking=false,first=true;
+let seen=new Set(LS.get('sq-seen',[])),dr=null,fIc='coffee',fH=1,toastT=null;
+
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/')))));
+function readJoin(str){const i=str.indexOf('#join=');if(i<0)return null;try{const j=b64d(str.slice(i+6).trim());return j&&j.c&&j.k?j:null}catch(e){return null}}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('on'),3500)}
+function err(t){const e=$('#err');e.textContent=t||'';e.style.display=t?'block':'none'}
+const nm=r=>st?(r==='g'?st.giver:st.player):'';
+const other=r=>r==='g'?'p':'g';
+function keepHash(){if(conn)history.replaceState(null,'',location.pathname+'#join='+b64e({c:conn.c,k:conn.k,r:me||undefined}))}
+const inviteLink=()=>location.origin+location.pathname+'#join='+b64e({c:conn.c,k:conn.k});
+
+// Einladungslink in der Adresse?
+{const j=readJoin(location.hash);if(j){if(!conn||conn.k!==j.k)LS.set('sq-seen',[]);conn={c:j.c,k:j.k};LS.set('sq-conn',conn);if(j.r){me=j.r;LS.set('sq-me',me)}else if(!LS.get('sq-me',null))me=null}}
+
+// Karte
+if(window.L){
+  map=L.map('map',{zoomControl:false}).setView([51.16,10.45],6);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+  layer=L.layerGroup().addTo(map);
+  map.on('click',e=>{if(picking)setDraftAt(e.latlng.lat,e.latlng.lng)});
+}else $('#map').innerHTML='<p style="padding:70px 20px;color:#1f2144;text-align:center">Karte konnte nicht laden. Internet prüfen.</p>';
+const pinSvg=q=>`<svg viewBox="0 0 44 52"><path d="M22 50C22 50 4 32 4 20a18 18 0 0 1 36 0c0 12-18 30-18 30z" fill="#1f2144" stroke="#fff" stroke-width="3"/><g transform="translate(11 9)">${svgI(q.ic,'#eda8ca','width="22" height="22"')}</g><circle cx="37" cy="8" r="7" fill="#eda8ca"/></svg>`;
+
+// GPS
+function dist(q){if(!pos||q.lat==null)return '';const R=6371e3,r=x=>x*Math.PI/180,a=Math.sin(r(q.lat-pos.lat)/2)**2+Math.cos(r(pos.lat))*Math.cos(r(q.lat))*Math.sin(r(q.lng-pos.lng)/2)**2,d=2*R*Math.asin(Math.sqrt(a));return d<1000?Math.round(d/10)*10+' m':(d/1000).toFixed(d<10000?1:0).replace('.',',')+' km'}
+function updDist(){if(!st)return;document.querySelectorAll('[data-dist]').forEach(el=>{const q=st.quests.find(x=>x.id===el.dataset.dist);if(q)el.textContent=dist(q)})}
+function startGps(center){
+  if(!navigator.geolocation){toast('GPS ist auf diesem Gerät nicht verfügbar');return}
+  navigator.geolocation.watchPosition(p=>{const f=!pos;pos={lat:p.coords.latitude,lng:p.coords.longitude};
+    if(map){if(!myMk)myMk=L.marker([pos.lat,pos.lng],{icon:L.divIcon({className:'me',html:'<i></i>',iconSize:[22,22]}),zIndexOffset:1000,interactive:false}).addTo(map);else myMk.setLatLng([pos.lat,pos.lng]);
+      if((f&&!fitted)||center){map.setView([pos.lat,pos.lng],15);center=false;fitted=true}}
+    updDist()},e=>{if(e.code===1)toast('Standort nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.')},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
+}
+$('#locate').onclick=()=>{if(pos&&map)map.setView([pos.lat,pos.lng],16);else startGps(true)};
+
+// Firebase
+function fbErr(e){const c=e&&e.code||'';console.error(e);
+  if(/permission-denied/.test(c))return 'Zugriff verweigert. Wurden die Firestore-Regeln veröffentlicht?';
+  if(/invalid-api-key|api-key-not-valid/.test(c+e.message))return 'Der Firebase-Code stimmt nicht. Bitte nochmal kopieren.';
+  if(/unavailable/.test(c))return 'Keine Verbindung. Läuft das Internet?';
+  if(/not-found/.test(c))return 'Datenbank nicht gefunden. Wurde die Firestore-Datenbank erstellt?';
+  return 'Fehler: '+(e&&e.message||e)}
+async function connect(init){
+  try{
+    const A=await import(FB+'firebase-app.js');F=await import(FB+'firebase-firestore.js');
+    const app=A.getApps().length?A.getApp():A.initializeApp(conn.c);db=F.getFirestore(app);ref=F.doc(db,'paare',conn.k);
+    if(init)await F.setDoc(ref,init);
+    F.onSnapshot(ref,s=>{if(!s.exists()){err('Diese Verbindung gibt es nicht mehr. Über Einstellungen → Verbindung trennen neu einrichten.');return}err('');onData(s.data())},e=>err(fbErr(e)));
+    return true;
+  }catch(e){const m=fbErr(e);err(m);return m}
+}
+async function mutate(fn){if(!ref){toast('Noch nicht verbunden');return}
+  try{await F.runTransaction(db,async t=>{const s=await t.get(ref);const d=s.data();fn(d);t.set(ref,d)})}catch(e){toast(fbErr(e))}}
+
+function onData(d){
+  d.quests=d.quests||[];d.score=d.score||{g:0,p:0};
+  const prev=st;st=d;
+  for(const q of d.quests){if(!seen.has(q.id)){if(!first&&q.by!==me&&!q.done){toast(`Neue Quest von ${nm(q.by)}: ${q.t}`);try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}seen.add(q.id)}
+    if(prev&&!first&&q.done){const o=prev.quests.find(x=>x.id===q.id);if(o&&!o.done&&q.doneBy!==me)toast(`${nm(q.doneBy)} hat „${q.t}“ erledigt!`)}}
+  LS.set('sq-seen',[...seen].slice(-300));
+  if(first&&map&&!fitted){const pts=d.quests.filter(q=>!q.done&&q.lat!=null).map(q=>[q.lat,q.lng]);if(pts.length){map.fitBounds(pts,{padding:[60,60],maxZoom:15});fitted=true}}
+  first=false;
+  if(!me)openWho();
+  render();
+}
+
+// Darstellung
+function render(){
+  if(!st)return;
+  $('#hearts').textContent=`${(st.giver||'?')[0]} ${st.score.g||0} · ${(st.player||'?')[0]} ${st.score.p||0}`;
+  const act=st.quests.filter(q=>!q.done),dn=st.quests.filter(q=>q.done);
+  $('#cA').textContent=act.length?`(${act.length})`:'';$('#cD').textContent=dn.length?`(${dn.length})`:'';
+  $('#tA').setAttribute('aria-pressed',tab==='a');$('#tD').setAttribute('aria-pressed',tab==='d');
+  if(layer){layer.clearLayers();act.filter(q=>q.lat!=null).forEach(q=>L.marker([q.lat,q.lng],{icon:L.divIcon({className:'qpin',html:pinSvg(q),iconSize:[44,52],iconAnchor:[22,50]})}).on('click',()=>goCard(q.id)).addTo(layer))}
+  const L2=tab==='a'?act.slice().reverse():dn.slice().sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));const now=Date.now();
+  $('#list').innerHTML=L2.length?L2.map(q=>{const by=nm(q.by)||'?',id=esc(q.id);return `<article class="q${q.done?' done':''}" id="q-${id}">
+    <div class="ring">${svgI(q.ic)}<i><svg viewBox="0 0 24 24"><path fill="#eda8ca" d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg></i></div>
+    <div class="c">${q.done?'<span class="new disp" style="background:var(--ok)">Erledigt</span>':(now-q.at<864e5?'<span class="new disp">Neue Quest</span>':'')}
+      <div class="h"><div class="ini disp">${esc(by[0])}</div><h3 class="tt disp">${esc(q.t)}</h3></div>
+      <p class="ap"><b>+${'♥'.repeat(q.h||1)}</b>${esc(by)} wird das lieben</p>
+      ${q.m?`<p class="msg">${esc(q.m)}</p>`:''}
+      ${q.lat!=null?`<div class="loc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span>${esc(q.loc||'Ort auf der Karte')}</span><span class="d" data-dist="${id}">${dist(q)}</span></div>`:''}
+      ${q.done?`<p class="msg" style="margin-top:8px;font-size:14px">Erledigt von ${esc(nm(q.doneBy))}${q.doneAt?' am '+new Date(q.doneAt).toLocaleDateString('de-DE',{day:'numeric',month:'short'}):''}</p>`:''}
+      <div class="act">${q.done?`<button class="btn" data-undo="${id}">Zurück zu Aktiv</button>`:`<button class="btn go" data-done="${id}">Quest erledigt</button>`}
+      ${!q.done&&q.lat!=null?`<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${+q.lat},${+q.lng}" target="_blank" rel="noopener">Route</a>`:''}
+      <button class="btn" data-del="${id}">Löschen</button></div>
+    </div></article>`}).join(''):`<div class="empty"><span class="disp">${tab==='a'?'Keine offenen Quests':'Noch nichts erledigt'}</span>${tab==='a'?'Tipp auf „+ Quest“ und schick die erste los.':'Erledigte Quests landen hier.'}</div>`;
+}
+function goCard(id){tab='a';render();const el=document.getElementById('q-'+id);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1100)}}
+function win(q){$('#wT').textContent=q.t;$('#wH').textContent=`+${q.h} ${q.h>1?'Herzen':'Herz'} von ${nm(q.by)}`;$('#win').classList.add('on');
+  for(let i=0;i<10;i++){const f=document.createElement('div');f.className='flt';f.textContent='♥';f.style.left=(10+Math.random()*80)+'vw';f.style.top=(60+Math.random()*30)+'vh';f.style.animationDelay=(i*.08)+'s';document.body.appendChild(f);setTimeout(()=>f.remove(),2400)}
+  setTimeout(()=>$('#win').classList.remove('on'),2000)}
+
+// Klicks
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.done){const q=st.quests.find(x=>x.id===d.done);if(q){win(q);mutate(s=>{const x=s.quests.find(y=>y.id===q.id);if(x&&!x.done){x.done=true;x.doneAt=Date.now();x.doneBy=me||other(x.by);const r=x.doneBy;s.score=s.score||{g:0,p:0};s.score[r]=(s.score[r]||0)+(x.h||1)}})}}
+  if(d.undo)mutate(s=>{const x=s.quests.find(y=>y.id===d.undo);if(x&&x.done){const r=x.doneBy;if(s.score&&r)s.score[r]=Math.max(0,(s.score[r]||0)-(x.h||1));x.done=false;delete x.doneAt;delete x.doneBy}});
+  if(d.del){if(d.sure)mutate(s=>{s.quests=s.quests.filter(y=>y.id!==d.del)});else{t.dataset.sure=1;t.textContent='Wirklich?';setTimeout(()=>{if(t.isConnected){t.textContent='Löschen';delete t.dataset.sure}},2500)}}
+  if(d.close!==undefined)t.closest('.sheet').classList.remove('on');
+  if(d.tpl!==undefined){const p=TPL[d.tpl];$('#fT').value=p[0];$('#fM').value=p[1];fIc=p[2];fH=p[3];pick()}
+  if(d.ic){fIc=d.ic;pick()}
+  if(d.hv){fH=+d.hv;pick()}
+  if(d.me){me=d.me;LS.set('sq-me',me);keepHash();$('#sWho').classList.remove('on');whoBtns();render()}
+  if(d.sme)document.querySelectorAll('[data-sme]').forEach(b=>b.setAttribute('aria-pressed',b===t));
+});
+$('#tA').onclick=()=>{tab='a';render()};$('#tD').onclick=()=>{tab='d';render()};
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&s.id!=='sWho')s.classList.remove('on')}));
+
+// Neue Quest
+function pick(){$('#fI').innerHTML=Object.keys(IC).map(k=>`<button type="button" class="ico" data-ic="${k}" aria-pressed="${k===fIc}" aria-label="${k}">${svgI(k)}</button>`).join('');
+  $('#fH').innerHTML=[1,2,3].map(n=>`<button type="button" class="hv" data-hv="${n}" aria-pressed="${n===fH}">+${'♥'.repeat(n)}</button>`).join('')}
+function showDraft(){$('#fChosen').classList.toggle('on',!!dr);$('#fLoc').textContent=dr?dr.loc:''}
+$('#tpl').innerHTML=TPL.map((p,i)=>`<button type="button" class="chip" data-tpl="${i}">${esc(p[0])}</button>`).join('');
+$('#openNew').onclick=()=>{if(!st){toast('Noch nicht verbunden');return}$('#fNew').reset();fIc='coffee';fH=1;dr=null;$('#fRes').innerHTML='';pick();showDraft();$('#sNew').classList.add('on')};
+async function reverse(lat,lng){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=de&lat=${lat}&lon=${lng}`);const j=await r.json();const a=j.address||{};return [a.road||a.pedestrian||a.footway,a.house_number].filter(Boolean).join(' ')||j.name||(j.display_name||'').split(',')[0]||'Ort auf der Karte'}catch(e){return 'Ort auf der Karte'}}
+async function setDraftAt(lat,lng,label){picking=false;$('#pick').classList.remove('on');dr={lat,lng,loc:label||'Wird gesucht …'};$('#sNew').classList.add('on');showDraft();if(!label){dr.loc=await reverse(lat,lng);showDraft()}}
+$('#fPick').onclick=()=>{if(!map){toast('Karte nicht geladen');return}picking=true;$('#sNew').classList.remove('on');$('#pick').classList.add('on');window.scrollTo({top:0,behavior:'smooth'})};
+$('#pickX').onclick=()=>{picking=false;$('#pick').classList.remove('on');$('#sNew').classList.add('on')};
+$('#fHere').onclick=()=>{if(pos)setDraftAt(pos.lat,pos.lng);else{toast('Suche Standort …');startGps(false);const iv=setInterval(()=>{if(pos){clearInterval(iv);setDraftAt(pos.lat,pos.lng)}},500);setTimeout(()=>clearInterval(iv),20000)}};
+$('#fLocX').onclick=()=>{dr=null;showDraft()};
+async function search(){const q=$('#fQ').value.trim();if(!q)return;$('#fRes').innerHTML='<p style="color:var(--mute);margin:4px 0">Suche …</p>';
+  try{let u='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=de&q='+encodeURIComponent(q);if(pos)u+=`&viewbox=${pos.lng-.3},${pos.lat+.2},${pos.lng+.3},${pos.lat-.2}`;
+    const r=await(await fetch(u)).json();
+    $('#fRes').innerHTML=r.length?r.map((x,i)=>`<button type="button" data-r="${i}">${esc(x.display_name.split(',').slice(0,3).join(','))}</button>`).join(''):'<p style="color:var(--mute);margin:4px 0">Nichts gefunden. Versuch es genauer, z. B. mit Stadt.</p>';
+    $('#fRes').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const x=r[+b.dataset.r];$('#fRes').innerHTML='';setDraftAt(+x.lat,+x.lon,x.display_name.split(',').slice(0,2).join(',').trim())});
+  }catch(e){$('#fRes').innerHTML='<p style="color:var(--mute);margin:4px 0">Suche hat nicht geklappt.</p>'}}
+$('#fSearch').onclick=search;$('#fQ').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+$('#fNew').onsubmit=e=>{e.preventDefault();const t=$('#fT').value.trim();if(!t)return;
+  const q={id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,m:$('#fM').value.trim(),ic:fIc,h:fH,by:me||'g',at:Date.now(),done:false};
+  if(dr){q.lat=dr.lat;q.lng=dr.lng;q.loc=dr.loc}
+  seen.add(q.id);$('#sNew').classList.remove('on');tab='a';mutate(s=>{s.quests=s.quests||[];s.quests.push(q)});toast('Quest gesendet')};
+
+// Wer bin ich / Einstellungen
+function whoBtns(){[['#wG','g'],['#wP','p'],['#wG2','g'],['#wP2','p']].forEach(([s,r])=>{const b=$(s);b.textContent=nm(r)||(r==='g'?'Name 1':'Name 2');b.setAttribute('aria-pressed',me===r)})}
+function openWho(){whoBtns();$('#sWho').classList.add('on')}
+$('#openSet').onclick=()=>{if(!conn)return;$('#gN').value=st?st.giver:'';$('#pN').value=st?st.player:'';whoBtns();$('#inv').value=inviteLink();$('#sSet').classList.add('on')};
+async function copy(txt,okMsg){try{await navigator.clipboard.writeText(txt);toast(okMsg)}catch(e){toast('Kopieren ging nicht. Bitte manuell markieren.')}}
+$('#invCopy').onclick=()=>copy(inviteLink(),'Link kopiert. Schick ihn per WhatsApp o. Ä.');
+$('#invShare').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Side Quests',text:'Deine Side Quests warten 💕',url:inviteLink()})}catch(e){}}else copy(inviteLink(),'Link kopiert')};
+$('#fSet').onsubmit=e=>{e.preventDefault();const g=$('#gN').value.trim(),p=$('#pN').value.trim();mutate(s=>{if(g)s.giver=g;if(p)s.player=p});$('#sSet').classList.remove('on')};
+$('#logout').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sicher? Nochmal tippen';return}LS.set('sq-conn',null);LS.set('sq-me',null);LS.set('sq-seen',[]);location.href=location.pathname};
+
+// Einrichtung
+function parseCfg(txt){const m=txt.match(/\{[\s\S]*\}/);if(!m)return null;
+  const s=m[0].replace(/\/\/[^\n"]*$/gm,'').replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*\}/g,'}');
+  try{const o=JSON.parse(s);return o.apiKey&&o.projectId?o:null}catch(e){return null}}
+$('#rulesCopy').onclick=()=>copy($('#rules').textContent,'Regeln kopiert');
+$('#joinGo').onclick=()=>{const j=readJoin($('#joinIn').value);if(!j){toast('Das ist kein gültiger Einladungslink');return}location.href=location.pathname+'#join='+b64e({c:j.c,k:j.k});location.reload()};
+$('#setupGo').onclick=async()=>{const c=parseCfg($('#cfg').value),se=$('#setupErr');
+  if(!c){se.textContent='Der Firebase-Code wurde nicht erkannt. Kopiere den ganzen Block mit den geschweiften Klammern { }.';se.style.display='block';return}
+  se.style.display='none';const btn=$('#setupGo');btn.textContent='Verbinde …';btn.disabled=true;
+  const a=new Uint8Array(18);crypto.getRandomValues(a);const k=[...a].map(x=>x.toString(36).padStart(2,'0')).join('').slice(0,28);
+  conn={c,k};me=document.querySelector('[data-sme][aria-pressed=true]').dataset.sme;
+  const r=await connect({giver:$('#sG').value.trim()||'Yasmin',player:$('#sP').value.trim()||'Thore',score:{g:0,p:0},quests:[],created:Date.now()});
+  if(r===true){LS.set('sq-conn',conn);LS.set('sq-me',me);keepHash();$('#setup').classList.remove('on');startGps(false);setTimeout(()=>{$('#openSet').click();toast('Fertig! Schick jetzt den Einladungslink ans andere Handy.')},600)}
+  else{se.textContent=r;se.style.display='block';btn.textContent='App starten';btn.disabled=false;conn=null}};
+
+// Start
+if(conn){keepHash();connect();startGps(false)}else{$('#setup').classList.add('on');$('#list').innerHTML=''}
+</script>
+</body></html>
