@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="icon-192.png">
 <title>Side Quests</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#1a1c38;--card:#282b52;--card2:#1f2144;--pink:#eda8ca;--hot:#ff5f9e;--ink:#f4f2fb;--mute:#bdbbdb;--line:#3d4072;--ok:#8cc589;color-scheme:dark}
@@ -25,9 +25,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{
 /* Karte */
 #mapbox{position:relative;height:max(260px,46vh);background:#a9b3db}
 #map{position:absolute;inset:0;background:#a9b3db}
-.leaflet-tile-pane{filter:grayscale(1) sepia(.35) hue-rotate(200deg) saturate(2.4) brightness(.92) contrast(.95)}
-.leaflet-container{font:inherit}
-.leaflet-control-attribution{font-size:10px;background:#ffffffb0!important}
+.maplibregl-ctrl-attrib{font-size:10px}
+.maplibregl-ctrl-attrib.maplibregl-compact{background:#ffffffb0}
 .top{position:absolute;z-index:500;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
 .top>*{pointer-events:auto}
 .logo{font-size:30px;line-height:1;color:#fff;text-shadow:0 2px 0 #1a1c38,0 0 14px #1a1c3880}
@@ -211,7 +210,7 @@ service cloud.firestore {
 <div class="win" id="win"><div><div class="big disp">Mission erfüllt<span id="wT"></span></div><p id="wH"></p></div></div>
 <div id="toast" role="status"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script type="module">
 const FB='https://www.gstatic.com/firebasejs/10.12.2/';
 const $=s=>document.querySelector(s);
@@ -246,11 +245,25 @@ const inviteLink=()=>location.origin+location.pathname+'#join='+b64e({c:conn.c,k
 {const j=readJoin(location.hash);if(j){if(!conn||conn.k!==j.k)LS.set('sq-seen',[]);conn={c:j.c,k:j.k};LS.set('sq-conn',conn);if(j.r){me=j.r;LS.set('sq-me',me)}else if(!LS.get('sq-me',null))me=null}}
 
 // Karte
-if(window.L){
-  map=L.map('map',{zoomControl:false}).setView([51.16,10.45],6);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende'}).addTo(map);
-  layer=L.layerGroup().addTo(map);
-  map.on('click',e=>{if(picking)setDraftAt(e.latlng.lat,e.latlng.lng)});
+const ML=window.maplibregl,MST={version:8,sources:{o:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},layers:[
+ {id:'bg',type:'background',paint:{'background-color':'#c3c9ec'}},
+ {id:'lu',type:'fill',source:'o','source-layer':'landuse',paint:{'fill-color':'#b6bde6'}},
+ {id:'park',type:'fill',source:'o','source-layer':'park',paint:{'fill-color':'#8fc98a'}},
+ {id:'lc',type:'fill',source:'o','source-layer':'landcover',filter:['in','class','grass','wood','farmland'],paint:{'fill-color':'#8fc98a','fill-opacity':.85}},
+ {id:'water',type:'fill',source:'o','source-layer':'water',paint:{'fill-color':'#6cc6ee'}},
+ {id:'ww',type:'line',source:'o','source-layer':'waterway',paint:{'line-color':'#6cc6ee','line-width':2}},
+ {id:'blk',type:'fill',source:'o','source-layer':'building',paint:{'fill-color':'#97a1d6'}},
+ {id:'rd-case',type:'line',source:'o','source-layer':'transportation',filter:['in','class','motorway','trunk','primary','secondary','tertiary','minor','service'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#aab2e0','line-width':['interpolate',['exponential',1.6],['zoom'],10,1,18,26]}},
+ {id:'rd',type:'line',source:'o','source-layer':'transportation',filter:['in','class','motorway','trunk','primary','secondary','tertiary','minor','service'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#f1f2fb','line-width':['interpolate',['exponential',1.6],['zoom'],10,.6,18,22]}},
+ {id:'path',type:'line',source:'o','source-layer':'transportation',filter:['in','class','path','track','pedestrian'],paint:{'line-color':'#e4e7f8','line-width':1}},
+ {id:'rail',type:'line',source:'o','source-layer':'transportation',filter:['==','class','rail'],paint:{'line-color':'#8a93c7','line-width':1.5,'line-dasharray':[2,2]}}
+]};
+const LL=p=>[p.lng,p.lat];
+if(ML){
+  map=new ML.Map({container:'map',style:MST,center:[10.45,51.16],zoom:5,attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'},dragRotate:false,pitchWithRotate:false});
+  map.touchZoomRotate.disableRotation();
+  layer=[];
+  map.on('click',e=>{if(picking)setDraftAt(e.lngLat.lat,e.lngLat.lng)});
 }else $('#map').innerHTML='<p style="padding:70px 20px;color:#1f2144;text-align:center">Karte konnte nicht laden. Internet prüfen.</p>';
 const pinSvg=q=>`<svg viewBox="0 0 44 52"><path d="M22 50C22 50 4 32 4 20a18 18 0 0 1 36 0c0 12-18 30-18 30z" fill="#1f2144" stroke="#fff" stroke-width="3"/><g transform="translate(11 9)">${svgI(q.ic,'#eda8ca','width="22" height="22"')}</g><circle cx="37" cy="8" r="7" fill="#eda8ca"/></svg>`;
 
@@ -260,11 +273,11 @@ function updDist(){if(!st)return;document.querySelectorAll('[data-dist]').forEac
 function startGps(center){
   if(!navigator.geolocation){toast('GPS ist auf diesem Gerät nicht verfügbar');return}
   navigator.geolocation.watchPosition(p=>{const f=!pos;pos={lat:p.coords.latitude,lng:p.coords.longitude};
-    if(map){if(!myMk)myMk=L.marker([pos.lat,pos.lng],{icon:L.divIcon({className:'me',html:'<i></i>',iconSize:[22,22]}),zIndexOffset:1000,interactive:false}).addTo(map);else myMk.setLatLng([pos.lat,pos.lng]);
-      if((f&&!fitted)||center){map.setView([pos.lat,pos.lng],15);center=false;fitted=true}}
+    if(map){if(!myMk){const el=document.createElement('div');el.className='me';el.innerHTML='<i></i>';el.style.zIndex=5;myMk=new ML.Marker({element:el}).setLngLat(LL(pos)).addTo(map)}else myMk.setLngLat(LL(pos));
+      if((f&&!fitted)||center){map.jumpTo({center:LL(pos),zoom:15.5});center=false;fitted=true}}
     updDist()},e=>{if(e.code===1)toast('Standort nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.')},{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
 }
-$('#locate').onclick=()=>{if(pos&&map)map.setView([pos.lat,pos.lng],16);else startGps(true)};
+$('#locate').onclick=()=>{if(pos&&map)map.flyTo({center:LL(pos),zoom:16});else startGps(true)};
 
 // Firebase
 function fbErr(e){const c=e&&e.code||'';console.error(e);
@@ -291,7 +304,7 @@ function onData(d){
   for(const q of d.quests){if(!seen.has(q.id)){if(!first&&q.by!==me&&!q.done){toast(`Neue Quest von ${nm(q.by)}: ${q.t}`);try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}seen.add(q.id)}
     if(prev&&!first&&q.done){const o=prev.quests.find(x=>x.id===q.id);if(o&&!o.done&&q.doneBy!==me)toast(`${nm(q.doneBy)} hat „${q.t}“ erledigt!`)}}
   LS.set('sq-seen',[...seen].slice(-300));
-  if(first&&map&&!fitted){const pts=d.quests.filter(q=>!q.done&&q.lat!=null).map(q=>[q.lat,q.lng]);if(pts.length){map.fitBounds(pts,{padding:[60,60],maxZoom:15});fitted=true}}
+  if(first&&map&&!fitted){const pts=d.quests.filter(q=>!q.done&&q.lat!=null);if(pts.length){const b=new ML.LngLatBounds();pts.forEach(q=>b.extend([q.lng,q.lat]));map.fitBounds(b,{padding:60,maxZoom:15.5,duration:0});fitted=true}}
   first=false;
   if(!me)openWho();
   render();
@@ -304,7 +317,7 @@ function render(){
   const act=st.quests.filter(q=>!q.done),dn=st.quests.filter(q=>q.done);
   $('#cA').textContent=act.length?`(${act.length})`:'';$('#cD').textContent=dn.length?`(${dn.length})`:'';
   $('#tA').setAttribute('aria-pressed',tab==='a');$('#tD').setAttribute('aria-pressed',tab==='d');
-  if(layer){layer.clearLayers();act.filter(q=>q.lat!=null).forEach(q=>L.marker([q.lat,q.lng],{icon:L.divIcon({className:'qpin',html:pinSvg(q),iconSize:[44,52],iconAnchor:[22,50]})}).on('click',()=>goCard(q.id)).addTo(layer))}
+  if(layer){layer.forEach(m=>m.remove());layer=act.filter(q=>q.lat!=null).map(q=>{const el=document.createElement('div');el.className='qpin';el.innerHTML=pinSvg(q);el.addEventListener('click',ev=>{ev.stopPropagation();goCard(q.id)});return new ML.Marker({element:el,anchor:'bottom'}).setLngLat([q.lng,q.lat]).addTo(map)})}
   const L2=tab==='a'?act.slice().reverse():dn.slice().sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));const now=Date.now();
   $('#list').innerHTML=L2.length?L2.map(q=>{const by=nm(q.by)||'?',id=esc(q.id);return `<article class="q${q.done?' done':''}" id="q-${id}">
     <div class="ring">${svgI(q.ic)}<i><svg viewBox="0 0 24 24"><path fill="#eda8ca" d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg></i></div>
