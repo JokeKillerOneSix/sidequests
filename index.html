@@ -263,7 +263,14 @@ if(ML){
   map=new ML.Map({container:'map',style:MST,center:[10.45,51.16],zoom:5,attributionControl:{compact:true,customAttribution:'<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'},dragRotate:false,pitchWithRotate:false});
   map.touchZoomRotate.disableRotation();
   layer=[];
-  map.on('click',e=>{if(picking)setDraftAt(e.lngLat.lat,e.lngLat.lng)});
+  map.on('click',e=>{if(!picking)return;const f=map.getLayer('poi-shop')?map.queryRenderedFeatures(e.point,{layers:['poi-shop','poi-fuel']})[0]:null;if(f){const c=f.geometry.coordinates,p=f.properties;setDraftAt(c[1],c[0],p['name:de']||p.name||(f.layer.id==='poi-fuel'?'Tankstelle':'Supermarkt'))}else setDraftAt(e.lngLat.lat,e.lngLat.lng)});
+  const ico=draw=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#1f2144';x.strokeStyle='#fff';x.lineWidth=4;x.beginPath();x.arc(32,32,28,0,7);x.fill();x.stroke();x.fillStyle='#fff';x.lineCap='round';x.lineJoin='round';draw(x);return x.getImageData(0,0,64,64)};
+  map.on('load',()=>{try{
+    map.addImage('i-cart',ico(x=>{x.beginPath();x.moveTo(14,20);x.lineTo(20,20);x.lineTo(25,38);x.lineTo(45,38);x.lineTo(49,25);x.lineTo(22,25);x.stroke();x.beginPath();x.arc(27,45,3.5,0,7);x.fill();x.beginPath();x.arc(43,45,3.5,0,7);x.fill()}),{pixelRatio:2});
+    map.addImage('i-fuel',ico(x=>{x.strokeRect(20,18,16,30);x.fillRect(23,22,10,8);x.beginPath();x.moveTo(36,26);x.lineTo(42,30);x.lineTo(42,42);x.quadraticCurveTo(42,47,46,44);x.lineTo(46,27);x.stroke();x.beginPath();x.moveTo(15,48);x.lineTo(41,48);x.stroke()}),{pixelRatio:2});
+    const P1=(id,f,img)=>map.addLayer({id,type:'symbol',source:'o','source-layer':'poi',minzoom:13,filter:f,layout:{'icon-image':img,'icon-size':['interpolate',['linear'],['zoom'],13,.75,17,1.15],'icon-allow-overlap':false,'icon-padding':1}});
+    P1('poi-shop',['==','subclass','supermarket'],'i-cart');P1('poi-fuel',['==','class','fuel'],'i-fuel');
+  }catch(e){console.error(e)}});
 }else $('#map').innerHTML='<p style="padding:70px 20px;color:#1f2144;text-align:center">Karte konnte nicht laden. Internet prüfen.</p>';
 const pinSvg=q=>`<svg viewBox="0 0 44 52"><path d="M22 50C22 50 4 32 4 20a18 18 0 0 1 36 0c0 12-18 30-18 30z" fill="#1f2144" stroke="#fff" stroke-width="3"/><g transform="translate(11 9)">${svgI(q.ic,'#eda8ca','width="22" height="22"')}</g><circle cx="37" cy="8" r="7" fill="#eda8ca"/></svg>`;
 
