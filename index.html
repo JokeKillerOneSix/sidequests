@@ -173,6 +173,10 @@ body.navon #mapbox{height:max(380px,62vh)}
   <span class="lbl">Einladungslink: auf dem anderen Handy öffnen</span>
   <input id="inv" readonly>
   <div class="row" style="margin-top:8px"><button type="button" class="btn" id="invCopy">Link kopieren</button><button type="button" class="btn" id="invShare">Teilen …</button></div>
+  <span class="lbl">Pop-up-Nachrichten mit der App „ntfy“</span>
+  <p style="margin:0 0 6px;font-size:14px;color:var(--mute)">1. App <b>ntfy</b> aus dem Play Store bzw. App Store installieren. 2. In ntfy auf <b>+</b> tippen. 3. Diesen Kanal eintragen und abonnieren:</p>
+  <input id="ntT" readonly>
+  <div class="row" style="margin-top:8px"><button type="button" class="btn" id="ntCopy">Kanal kopieren</button><button type="button" class="btn" id="ntTest">Test-Nachricht</button></div>
   <div class="row"><button type="button" class="btn" id="logout">Verbindung trennen</button><button class="btn go">Speichern</button></div>
 </form></div>
 
@@ -357,14 +361,14 @@ function win(q){$('#wT').textContent=q.t;$('#wH').textContent=`+${q.h} ${q.h>1?'
 
 // Klicks
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.done){const q=st.quests.find(x=>x.id===d.done);if(q){win(q);mutate(s=>{const x=s.quests.find(y=>y.id===q.id);if(x&&!x.done){x.done=true;x.doneAt=Date.now();x.doneBy=me||other(x.by);const r=x.doneBy;s.score=s.score||{g:0,p:0};s.score[r]=(s.score[r]||0)+(x.h||1)}})}}
+  if(d.done){const q=st.quests.find(x=>x.id===d.done);if(q){win(q);const doer=me||other(q.by);if(doer!==q.by)ping(q.by,`${nm(doer)} hat eine Quest erledigt`,`„${q.t}“ geschafft! +${q.h||1} ♥`,'white_check_mark');mutate(s=>{const x=s.quests.find(y=>y.id===q.id);if(x&&!x.done){x.done=true;x.doneAt=Date.now();x.doneBy=me||other(x.by);const r=x.doneBy;s.score=s.score||{g:0,p:0};s.score[r]=(s.score[r]||0)+(x.h||1)}})}}
   if(d.undo)mutate(s=>{const x=s.quests.find(y=>y.id===d.undo);if(x&&x.done){const r=x.doneBy;if(s.score&&r)s.score[r]=Math.max(0,(s.score[r]||0)-(x.h||1));x.done=false;delete x.doneAt;delete x.doneBy}});
   if(d.del){if(d.sure)mutate(s=>{s.quests=s.quests.filter(y=>y.id!==d.del)});else{t.dataset.sure=1;t.textContent='Wirklich?';setTimeout(()=>{if(t.isConnected){t.textContent='Löschen';delete t.dataset.sure}},2500)}}
   if(d.close!==undefined)t.closest('.sheet').classList.remove('on');
   if(d.tpl!==undefined){const p=TPL[d.tpl];$('#fT').value=p[0];$('#fM').value=p[1];fIc=p[2];fH=p[3];pick()}
   if(d.ic){fIc=d.ic;pick()}
   if(d.hv){fH=+d.hv;pick()}
-  if(d.me){me=d.me;LS.set('sq-me',me);keepHash();$('#sWho').classList.remove('on');whoBtns();render()}
+  if(d.me){me=d.me;LS.set('sq-me',me);keepHash();$('#sWho').classList.remove('on');whoBtns();render();$('#ntT').value=ntTopic(me)}
   if(d.sme)document.querySelectorAll('[data-sme]').forEach(b=>b.setAttribute('aria-pressed',b===t));
   if(d.nav){const q=st.quests.find(x=>x.id===d.nav);if(q)startNav(q)}
   if(d.nm){navMode=d.nm;LS.set('sq-navmode',navMode);navBtns();if(nav){nav.coords=null;calcRoute()}}
@@ -448,12 +452,18 @@ $('#fSearch').onclick=search;$('#fQ').addEventListener('keydown',e=>{if(e.key===
 $('#fNew').onsubmit=e=>{e.preventDefault();const t=$('#fT').value.trim();if(!t)return;
   const q={id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,m:$('#fM').value.trim(),ic:fIc,h:fH,by:me||'g',at:Date.now(),done:false};
   if(dr){q.lat=dr.lat;q.lng=dr.lng;q.loc=dr.loc}
-  seen.add(q.id);$('#sNew').classList.remove('on');tab='a';mutate(s=>{s.quests=s.quests||[];s.quests.push(q)});toast('Quest gesendet')};
+  seen.add(q.id);$('#sNew').classList.remove('on');tab='a';mutate(s=>{s.quests=s.quests||[];s.quests.push(q)});ping(other(q.by),`Neue Quest von ${nm(q.by)}`,q.t+(q.m?' – '+q.m:'')+(q.loc?' 📍 '+q.loc:''),'dart');toast('Quest gesendet')};
+
+// Pop-up-Nachrichten über ntfy
+const ntTopic=r=>'sidequests-'+conn.k.slice(0,20)+'-'+r;
+function ping(r,title,message,tag){if(!conn)return;try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:ntTopic(r),title,message,tags:[tag||'dart'],click:location.origin+location.pathname})}).catch(()=>{})}catch(e){}}
+$('#ntCopy').onclick=()=>{if(me)copy(ntTopic(me),'Kanal kopiert. Jetzt in ntfy einfügen.')};
+$('#ntTest').onclick=()=>{if(!me){toast('Erst auswählen, wer du bist');return}ping(me,'Side Quests','Test geklappt! Ab jetzt kommen hier deine Quests 💕','tada');toast('Test-Nachricht gesendet')};
 
 // Wer bin ich / Einstellungen
 function whoBtns(){[['#wG','g'],['#wP','p'],['#wG2','g'],['#wP2','p']].forEach(([s,r])=>{const b=$(s);b.textContent=nm(r)||(r==='g'?'Name 1':'Name 2');b.setAttribute('aria-pressed',me===r)})}
 function openWho(){whoBtns();$('#sWho').classList.add('on')}
-$('#openSet').onclick=()=>{if(!conn)return;$('#gN').value=st?st.giver:'';$('#pN').value=st?st.player:'';whoBtns();$('#inv').value=inviteLink();$('#sSet').classList.add('on')};
+$('#openSet').onclick=()=>{if(!conn)return;$('#gN').value=st?st.giver:'';$('#pN').value=st?st.player:'';whoBtns();$('#inv').value=inviteLink();$('#ntT').value=me?ntTopic(me):'Erst oben auswählen, wer du bist';$('#sSet').classList.add('on')};
 async function copy(txt,okMsg){try{await navigator.clipboard.writeText(txt);toast(okMsg)}catch(e){toast('Kopieren ging nicht. Bitte manuell markieren.')}}
 $('#invCopy').onclick=()=>copy(inviteLink(),'Link kopiert. Schick ihn per WhatsApp o. Ä.');
 $('#invShare').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'Side Quests',text:'Deine Side Quests warten 💕',url:inviteLink()})}catch(e){}}else copy(inviteLink(),'Link kopiert')};
